@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sniper Elite: Anime Mission</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #333;
+            font-family: 'Segoe UI', sans-serif;
+            cursor: default;
+            user-select: none;
+        }
+        #game-container {
+            display: none;
+            position: relative;
+            width: 100%;
+            height: 100%;
+            cursor: none;
+        }
+        canvas { display: block; }
+
+        /* HUD SUPERIOR */
+        #top-hud {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+            z-index: 10;
+            width: 60%;
+        }
+
+        /* Mapa de Calor / População */
+        #population-bar-container {
+            width: 100%;
+            height: 20px;
+            background: rgba(0,0,0,0.6);
+            border: 2px solid #fff;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 5px;
+            position: relative;
+        }
+        #population-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #FFEB3B, #F44336);
+            transition: width 0.5s ease-out;
+        }
+        #pop-text {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 12px;
+            color: #fff;
+            font-weight: bold;
+            text-shadow: 1px 1px 0 #000;
+        }
+        
+        #ammo-bar { display: flex; gap: 5px; margin-top: 5px; }
+        .bullet {
+            width: 15px; height: 35px;
+            background: linear-gradient(to bottom, #FFD700, #DAA520);
+            border: 1px solid #000; 
+            border-radius: 4px 4px 0 0;
+            box-shadow: 0 0 5px #FFD700;
+        }
+
+        /* HUD LATERAL ESQUERDO */
+        #side-hud {
+            position: absolute; top: 20px; left: 20px;
+            color: #fff; font-weight: bold; font-size: 18px;
+            text-shadow: 2px 2px 0 #000; pointer-events: none;
+        }
+
+        /* HUD LATERAL DIREITO (Controles JSON) */
+        #json-controls {
+            position: absolute; top: 20px; right: 20px;
+            display: flex; flex-direction: column; gap: 10px;
+            z-index: 50; /* Acima do canvas para ser clicável */
+            pointer-events: auto; /* Permite clique */
+        }
+        .hud-btn {
+            background: rgba(0,0,0,0.7);
+            color: #4FC3F7;
+            border: 1px solid #4FC3F7;
+            padding: 8px 15px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+        .hud-btn:hover { background: #4FC3F7; color: #000; }
+
+        #message-area {
+            position: absolute; top: 30%; left: 50%;
+            transform: translate(-50%, -50%) rotate(-5deg);
+            font-family: 'Impact', sans-serif; font-size: 80px;
+            color: #FFEB3B; -webkit-text-stroke: 4px #000;
+            text-shadow: 10px 10px 0 #D32F2F;
+            display: none; pointer-events: none; z-index: 20;
+            white-space: nowrap;
+        }
+
+        #reload-warning {
+            position: absolute; bottom: 100px; left: 50%;
+            transform: translateX(-50%);
+            color: #FF1744; font-weight: 900; font-size: 24px;
+            background: rgba(0,0,0,0.8); padding: 10px 30px;
+            border-radius: 5px; display: none; border: 2px solid #fff;
+        }
+
+        /* Toasty Guy */
+        #toasty-guy {
+            position: absolute;
+            bottom: -300px;
+            right: 0;
+            width: 250px;
+            height: 250px;
+            background: url('https://upload.wikimedia.org/wikipedia/en/5/52/Dan_Forden_Toasty.png') no-repeat bottom right/contain; 
+            z-index: 30;
+            transition: bottom 0.1s ease-out;
+            pointer-events: none;
+        }
+
+        /* Menu */
+        #main-menu {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #1a1a1a, #000);
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 100;
+        }
+        h1 {
+            color: #F44336; font-size: 70px;
+            font-family: 'Impact', sans-serif;
+            text-shadow: 5px 5px 0 #000; margin-bottom: 40px;
+            font-style: italic; letter-spacing: 2px;
+        }
+        .btn-group { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+        .btn {
+            background: #D32F2F; color: #fff;
+            font-size: 24px; font-weight: bold;
+            padding: 15px 40px; border: 2px solid #fff;
+            box-shadow: 0 0 15px #D32F2F; cursor: pointer;
+            margin: 10px; text-transform: uppercase;
+            transition: transform 0.1s;
+        }
+        .btn:hover { transform: scale(1.05); background: #B71C1C; }
+        .btn-blue { background: #1976D2; box-shadow: 0 0 15px #1976D2; }
+        #file-input, #json-input-game { display: none; }
+
+        #controls {
+            position: absolute; bottom: 20px; width: 100%;
+            text-align: center; color: #fff; font-weight: bold;
+            text-shadow: 2px 2px 0 #000; pointer-events: none;
+            font-size: 14px; opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Menu -->
+    <div id="main-menu">
+        <h1>SNIPER: POPULATION ZERO</h1>
+        <button class="btn" onclick="startGame()">INICIAR MISSÃO</button>
+        <div class="btn-group">
+            <label for="file-input" class="btn btn-blue">ADICIONAR ALVOS (PDF)</label>
+            <input type="file" id="file-input" multiple accept=".pdf">
+        </div>
+        <p style="color:#aaa; margin-top:20px;">* Progresso salvo automaticamente.</p>
+    </div>
+
+    <!-- Jogo -->
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="top-hud">
+            <div id="population-bar-container">
+                <div id="population-bar"></div>
+                <div id="pop-text">DENSIDADE POPULACIONAL</div>
+            </div>
+            <div id="ammo-bar"></div>
+        </div>
+
+        <div id="side-hud">
+            <div>ELIMINADOS: <span id="score" style="color:#F44336">0</span></div>
+            <div>ZOOM: <span id="zoom-val">2.0</span>x</div>
+        </div>
+
+        <!-- Botões JSON na Tela de Jogo -->
+        <div id="json-controls">
+            <button class="hud-btn" onclick="downloadJSON()">SALVAR JOGO (JSON)</button>
+            <label for="json-input-game" class="hud-btn" style="text-align:center;">CARREGAR (JSON)</label>
+            <input type="file" id="json-input-game" accept=".json">
+            <button class="hud-btn" onclick="returnToMenu()">MENU</button>
+        </div>
+
+        <div id="reload-warning">RECARREGUE (R)</div>
+        <div id="message-area">IUOPPIIIIIIIIIIII!</div>
+        
+        <div id="toasty-guy"></div>
+
+        <div id="controls">
+            MOUSE: Mira | SCROLL: Mover | A/D: Zoom | ESQ: Tiro | DIR: Scope | R: Reload
+        </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>
